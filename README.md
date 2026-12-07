@@ -11,7 +11,21 @@ Sandbox toolbox images for huddle agent sessions. Each folder is one image type,
 
 The image names keep the old `huddle-go-harness-<type>` prefix until the cutover (IMM-3091) decides otherwise.
 
-## Build and push
+## CI
+
+`.woodpecker.yml` runs on the cluster's Woodpecker (IMM-3090). Builds go to the shared buildkitd, as huddle's own pipeline does, through `ci/build-images.sh`, which finds every top-level `<type>/Dockerfile` itself. One failing type does not stop the others; the step fails at the end.
+
+| event | step | what it does |
+|---|---|---|
+| push to `main` | `build-images` | pushes `huddle-go-harness-<type>:<commit sha>` and `:main` (one build, one digest), prints `pushed <image>@<digest>` and lists `type=digest` in `digests.txt` |
+| pull request | `build-check` | the same builds with `push=false` |
+| pull request, push | `cline-check` | `coding/cline-check.sh` (the huddle-coupled checks SKIP without `HUDDLE_REPO`) |
+
+`browser/smoke/smoke.sh` runs inside the browser image build, so `build-check` covers it. A separate run-time smoke step is a TODO in `.woodpecker.yml`: it needs the built image, and a pull request pushes nothing.
+
+Step images are pinned by digest. Only `build-images` gets the repo secret `huddle_go_registry` (the registry `host:port`), for push events only.
+
+## Build and push by hand
 
 ```sh
 HUDDLE_REGISTRY=<registry host:port> ./build.sh coding

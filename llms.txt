@@ -5,3 +5,4 @@ Sandbox toolbox images for huddle agent sessions. The harness is injected at lau
 - [README.md](README.md): the toolbox contract (what an image must provide), how the harness is injected, how to build and how to add a type
 - [coding/skills/issue-flow/SKILL.md](coding/skills/issue-flow/SKILL.md): the issue-flow skill shipped in the coding image
 - [browser/skills/web-browsing/SKILL.md](browser/skills/web-browsing/SKILL.md): the browse CLI skill shipped in the browser image
+- [.woodpecker.yml](.woodpecker.yml): the CI pipeline (build and push on main, build check, cline-check on pull requests); its build loop is [ci/build-images.sh](ci/build-images.sh)
