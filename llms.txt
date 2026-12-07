@@ -1,0 +1,5 @@
+# huddle-containers
+
+Sandbox toolbox images for huddle agent sessions.
+
+- [README.md](README.md): placeholder until the toolbox contract lands
