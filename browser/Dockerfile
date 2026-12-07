@@ -23,7 +23,15 @@ ENV HOME=/sessions/home
 
 # Node 22 (with npm and corepack) from the official image, the same one the
 # stock harness ran on; the tools below need it.
-COPY --from=node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d /usr/local /usr/local
+# Only node, npm and corepack: copying all of /usr/local would also bring the
+# yarn/yarnpkg symlinks (targets in /opt/yarn-*, not copied), which dangle and
+# make `corepack enable` fail. The bin links are recreated as the node image has them.
+COPY --from=node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && ln -s ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack \
+ && ln -s node /usr/local/bin/nodejs
 ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
@@ -77,7 +85,7 @@ ENV PATH=/opt/browser-venv/bin:/sessions/home/.local/bin:/usr/local/sbin:/usr/lo
 # Smoke check at build time: tools run, then the browse CLI against a local
 # fixture (no network, no model). Run it again in the built image as uid 10001
 # with a read-only root (see docs in smoke.sh).
-RUN git --version && python3 --version && uv --version && node --version \
+RUN git --version && python3 --version && uv --version && node --version && npm --version && corepack --version \
  && python3 -c 'import playwright' \
  && fc-list | grep -qi 'noto sans cjk' && fc-list | grep -qi 'noto color emoji' \
  && HOME=/tmp/smoke-home /opt/huddle-browser/smoke/smoke.sh \
