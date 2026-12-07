@@ -14,10 +14,12 @@ The image names keep the old `huddle-go-harness-<type>` prefix until the cutover
 ## Build and push
 
 ```sh
-HUDDLE_REGISTRY=192.168.77.10:30500 ./build.sh coding
+HUDDLE_REGISTRY=<registry host:port> ./build.sh coding
 ```
 
-The script builds `<type>/Dockerfile`, pushes `$HUDDLE_REGISTRY/huddle-go-harness-<type>:<UTC timestamp>` and prints the digest-pinned reference (`...@sha256:...`) for the catalog. It needs docker with buildx.
+The script builds `<type>/Dockerfile`, pushes `$HUDDLE_REGISTRY/huddle-go-harness-<type>:<UTC timestamp>` and prints the digest-pinned reference (`...@sha256:...`) for the catalog. It needs docker with buildx and host `python3` (it parses the buildx metadata).
+
+`coding/cline-check.sh` runs two checks against the huddle repo only when `HUDDLE_REPO` points at a checkout. Without it, both are reported as SKIP: the `coding/scrub-names` vs `docs/issue-flow.md` check and the `PNPM_REPO_VERSION` vs `ui/package.json` check.
 
 ## The toolbox contract
 
@@ -28,9 +30,12 @@ A Dockerfile here must keep these, or sessions on the image fail to start or mis
 - `/sessions/home` exists and is owned by 10001:10001, with `ENV HOME=/sessions/home`. `/workspace` exists, owned by 10001:10001.
 - End with `USER 10001:10001` and `WORKDIR /workspace`. Install as root before that.
 - `git`, `curl` and `ca-certificates` are installed (the stock harness image provided them and agents reach for them first). Node 22 is installed where tools need it (`coding/`, `browser/`), copied from the official `node` image.
+- `libstdc++6` and `libgcc-s1` are provided, because the injected harness ships its own Node, which needs them. `debian:bookworm-slim` already has them.
 - No `ENTRYPOINT` or `CMD`. The launcher supplies the command that runs the injected harness.
 - No harness code, and no credentials: AWS keys, a kubeconfig or a GitHub token come from the project's secrets as environment variables.
 - The pod's root filesystem is read-only. Only `/workspace` (the project's files), `/sessions` (persistent per project; `HOME` is `/sessions/home`) and `/tmp` are writable, so caches and user installs belong under `HOME`, and anything a tool downloads on first use should be fetched at build time.
+
+The harness launcher, not the toolbox, must set `CLAUDE_CONFIG_DIR` and `NODE_ENV`, and mount the agent docs at `/usr/share/huddle/agent-docs` (tracked by the harness injection issue IMM-3087 and the cutover IMM-3091).
 
 At runtime an agent reaches only the model API and the cluster Services on its project's allow-list (the Network tab), so bake in what a task always needs.
 
