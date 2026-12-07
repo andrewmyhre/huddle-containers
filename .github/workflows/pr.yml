@@ -1,0 +1,54 @@
+# IMM-3090: pull request checks on GitHub Actions hosted runners. Woodpecker
+# never runs a pull_request event (IMM-2984, huddle docs/ci-fork-prs.md): a
+# fork's PR ships its own .woodpecker.yml, which would run on the trusted shared
+# agents. .woodpecker.yml only builds and pushes on a push to main. Modelled on
+# huddle's .github/workflows/pr.yml: pull_request only (never the _target
+# variant), read-only token, no secrets, every action pinned to a commit SHA.
+name: pr
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  cline-check:
+    name: cline-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.23.4
+      - name: Run
+        run: bash coding/cline-check.sh
+
+  build-check:
+    name: build-check (${{ matrix.type }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [browser, coding, media, ops]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - name: Build ${{ matrix.type }} (nothing is pushed)
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: ${{ matrix.type }}
+          file: ${{ matrix.type }}/Dockerfile
+          push: false
