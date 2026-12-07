@@ -13,17 +13,20 @@ The image names keep the old `huddle-go-harness-<type>` prefix until the cutover
 
 ## CI
 
-`.woodpecker.yml` runs on the cluster's Woodpecker (IMM-3090). Builds go to the shared buildkitd, as huddle's own pipeline does, through `ci/build-images.sh`, which finds every top-level `<type>/Dockerfile` itself. One failing type does not stop the others; the step fails at the end.
+PR checks run on GitHub Actions; Woodpecker only builds and pushes on main. Woodpecker never runs a `pull_request` event (IMM-2984, `docs/ci-fork-prs.md` in the huddle repo): a fork's PR ships its own `.woodpecker.yml`, which would run on the trusted shared agents with access to buildkitd and the cluster, and no `when:` filter can restrict that.
 
-| event | step | what it does |
-|---|---|---|
-| push to `main` | `build-images` | pushes `huddle-go-harness-<type>:<commit sha>` and `:main` (one build, one digest), prints `pushed <image>@<digest>` and lists `type=digest` in `digests.txt` |
-| pull request | `build-check` | the same builds with `push=false` |
-| pull request, push | `cline-check` | `coding/cline-check.sh` (the huddle-coupled checks SKIP without `HUDDLE_REPO`) |
+| where | event | job or step | what it does |
+|---|---|---|---|
+| GitHub Actions (`.github/workflows/pr.yml`) | pull request | `build-check` (one per type) | builds `<type>/Dockerfile` with buildx, nothing pushed, no registry login |
+| GitHub Actions | pull request | `cline-check` | `coding/cline-check.sh` (the huddle-coupled checks SKIP without `HUDDLE_REPO`) |
+| Woodpecker (`.woodpecker.yml`) | push to `main` | `build-images` | builds every `<type>/Dockerfile` on the cluster's shared buildkitd through `ci/build-images.sh`, pushes `huddle-go-harness-<type>:<commit sha>` and `:main` (one build, one digest), prints `pushed <image>@<digest>` and lists `type=digest` in `digests.txt` |
+| Woodpecker | push to `main` | `cline-check` | `coding/cline-check.sh` |
 
-`browser/smoke/smoke.sh` runs inside the browser image build, so `build-check` covers it. A separate run-time smoke step is a TODO in `.woodpecker.yml`: it needs the built image, and a pull request pushes nothing.
+One failing type does not stop the others in `build-images`; the step fails at the end. The PR workflow has no secrets and a read-only token.
 
-Step images are pinned by digest. Only `build-images` gets the repo secret `huddle_go_registry` (the registry `host:port`), for push events only.
+`browser/smoke/smoke.sh` runs inside the browser image build, so `build-check` covers it. A separate run-time smoke step is a TODO in `.woodpecker.yml`: it needs the built image.
+
+Woodpecker step images are pinned by digest. Only `build-images` gets the repo secret `huddle_go_registry` (the registry `host:port`).
 
 ## Build and push by hand
 

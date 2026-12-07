@@ -3,7 +3,7 @@
 # the moby/buildkit step image has no bash.
 #
 #   MODE=push   REGISTRY=<host:port> ci/build-images.sh   (push to main)
-#   MODE=check                       ci/build-images.sh   (pull requests)
+#   MODE=check                       ci/build-images.sh   (unused by CI now; PR builds run on GitHub Actions)
 #
 # push: pushes huddle-go-harness-<type>:<commit sha> and :main in one build
 # (one digest), prints "pushed <image>@<digest>" from buildkit's metadata
